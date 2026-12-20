@@ -17,7 +17,7 @@ const NAV = {
     ["/pagos", "Pagos"],
     ["/admin", "Administración"],
   ],
-  member: [["/horas", "Mis horas"], ["/reportes", "Reportes"]],
+  member: [["/horas", "Mis horas"]],
   viewer: [["/reportes", "Reportes"]],
 };
 
@@ -51,7 +51,7 @@ export default function App() {
         <Routes>
           {!is("viewer") && <Route path="/horas" element={<MyHours />} />}
           {is("superadmin") && <Route path="/aprobaciones" element={<Approvals />} />}
-          <Route path="/reportes" element={<Reports />} />
+          {!is("member") && <Route path="/reportes" element={<Reports />} />}
           {is("superadmin") && <Route path="/invoices" element={<Invoices />} />}
           {is("superadmin") && <Route path="/pagos" element={<Payments />} />}
           {is("superadmin") && <Route path="/admin" element={<Admin />} />}

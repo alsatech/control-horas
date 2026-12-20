@@ -1,32 +1,39 @@
 import { useEffect, useState } from "react";
 import { api, download } from "../api";
-import { useAuth } from "../auth";
 import { CommitLink, ErrorBox, PeriodNav, ProgressCard } from "../components";
 import { dayLabel, hours, periodRange, toISO, todayISO } from "../dates";
 
 export default function Reports() {
-  const { user } = useAuth();
   const [mode, setMode] = useState("week");
   const [anchor, setAnchor] = useState(todayISO());
   const [custom, setCustom] = useState({ start: toISO(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: toISO(new Date()) });
   const [report, setReport] = useState(null);
   const [progress, setProgress] = useState([]);
+  const [people, setPeople] = useState([]);
+  const [personId, setPersonId] = useState("");
   const [showDetail, setShowDetail] = useState(false);
   const [error, setError] = useState("");
 
   const range = mode === "custom" ? custom : periodRange(mode, anchor);
+  const params = { ...range, user_id: personId };
+
+  useEffect(() => {
+    api("/reports/people").then(setPeople).catch((e) => setError(e.message));
+  }, []);
 
   useEffect(() => {
     setError("");
-    api("/reports/hours", { params: range }).then(setReport).catch((e) => setError(e.message));
+    api("/reports/hours", { params }).then(setReport).catch((e) => setError(e.message));
     if (mode === "week") {
       api("/reports/progress", { params: { week_of: range.start } })
         .then((r) => setProgress(r.people)).catch((e) => setError(e.message));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, range.start, range.end]);
+  }, [mode, range.start, range.end, personId]);
 
-  const dl = (ext) => download(`/reports/hours.${ext}`, range, `horas_${range.start}_${range.end}.${ext}`)
+  const personName = (people.find((p) => String(p.id) === personId)?.name || "").replace(/\s+/g, "_");
+
+  const dl = (ext) => download(`/reports/hours.${ext}`, params, `horas_${range.start}_${range.end}${personId ? "_" + personName : ""}.${ext}`)
     .catch((e) => setError(e.message));
 
   return (
@@ -35,6 +42,10 @@ export default function Reports() {
         <h1>Reportes</h1>
         <div className="toolbar">
           <PeriodNav kind={mode} onKind={setMode} anchor={anchor} onAnchor={setAnchor} extra={{ custom: "Rango" }} />
+          <select value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Persona">
+            <option value="">Todos</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
           {mode === "custom" && (
             <div className="range">
               <input type="date" value={custom.start} onChange={(e) => setCustom({ ...custom, start: e.target.value })} />
@@ -48,7 +59,7 @@ export default function Reports() {
       <ErrorBox error={error} />
 
       {mode === "week" && progress.length > 0 && (
-        <div className="progress-grid">{progress.map((p) => <ProgressCard key={p.user_id} p={p} />)}</div>
+        <div className="progress-grid">{progress.filter((p) => !personId || String(p.user_id) === personId).map((p) => <ProgressCard key={p.user_id} p={p} />)}</div>
       )}
 
       <div className="card">
@@ -59,7 +70,6 @@ export default function Reports() {
             <button onClick={() => dl("pdf")}>Descargar PDF</button>
           </div>
         </div>
-        {user.role === "member" && <p className="muted small">Solo ves tus propias horas.</p>}
         {!report ? <p className="muted">Cargando…</p> : report.users.length === 0 ? (
           <p className="muted">No hay horas aprobadas en este periodo.</p>
         ) : (
