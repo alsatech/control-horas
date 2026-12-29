@@ -28,6 +28,15 @@ Reglas que aplica el backend (no solo la UI):
 - Un rango se ve como una sola fila (se despliega para ver sus días), se aprueba o rechaza completo, y cada día se puede editar por separado.
 - Mis horas, Reportes y Pagos se ven por **semana, quincena (1–15 / 16–fin) o mes**.
 
+## Subir invoices en PDF
+
+En **Invoices → Subir invoice en PDF** se suben los PDF de Remote. Se leen número, periodo de servicio, horas y tarifa; el archivo no se guarda.
+
+- El reparto por persona empieza en partes iguales y después recuerda el último confirmado (en ese navegador).
+- Primero se usan las horas aprobadas y sin facturar del periodo; las que faltan se generan de lunes a sábado, ya aprobadas, y aparecen en Reportes.
+- Al borrar el invoice, las horas generadas se borran y las capturadas vuelven a “por facturar”.
+- Pagos usa la tarifa impresa en ese invoice, no la de la persona.
+
 ## Pagos (solo superadmin + PIN)
 
 Lo que cobras en la factura por las horas de cada persona, menos lo que le pagas, es tu ganancia. Solo cuentan las horas que están en un invoice **enviado** (amarillo) o **pagado** (verde), según el día trabajado; los borradores y las horas sin invoice no aparecen.

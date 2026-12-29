@@ -217,7 +217,7 @@ function Report({ call, refreshKey }) {
                         <div key={i.reference}><span className={`chip inv-${i.status}`}>{i.reference} · {hours(i.hours)} h · {i.status === "paid" ? "Pagado" : i.status === "draft" ? "Borrador" : "Enviado"}</span></div>
                       ))}
                     </td>
-                    <td className="num">{l.bill_rate_usd == null ? "—" : money(l.bill_rate_usd, "USD")}</td>
+                    <td className="num">{l.effective_rate_usd == null ? "—" : money(l.effective_rate_usd, "USD")}</td>
                     <td className="num">{money(l.billed_usd, "USD")}</td>
                     <td className="num">{money(l.billed_mxn, "MXN")}</td>
                     <td className="num">{l.projection ? money(l.payout_mxn, "MXN") : "—"}</td>

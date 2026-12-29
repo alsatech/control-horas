@@ -188,6 +188,22 @@ class InvoiceCreate(BaseModel):
     status: Literal["draft", "sent"] = "draft"
 
 
+class InvoiceImport(BaseModel):
+    """An invoice read from a PDF, and how its hours are shared out."""
+
+    reference: str = Field(min_length=1, max_length=80)
+    notes: str = Field(default="", max_length=2000)
+    start: date
+    end: date
+    project_id: int
+    total_hours: Decimal = Field(gt=0, le=2000, decimal_places=2)
+    split: dict[int, Annotated[Decimal, Field(gt=0, le=744, decimal_places=2)]] = Field(min_length=1, max_length=50)
+    rate_usd: Decimal | None = Field(default=None, ge=0, le=1000, decimal_places=2)
+    status: Literal["draft", "sent"] = "draft"
+    # True = return the plan without saving anything.
+    dry_run: bool = False
+
+
 class InvoiceUpdate(BaseModel):
     reference: str | None = Field(default=None, min_length=1, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)

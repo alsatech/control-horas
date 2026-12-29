@@ -208,15 +208,17 @@ def report(
         # Only hours on an invoice that already left: "sent" (waiting) or "paid". Drafts don't count.
         where += [TimeEntry.work_date.between(s, e), Invoice.status.in_((status,) if status else ("sent", "paid"))]
     invoiced = db.execute(
-        select(TimeEntry.user_id, Invoice.reference, Invoice.status, func.sum(TimeEntry.hours))
+        select(TimeEntry.user_id, Invoice.reference, Invoice.status, Invoice.rate_usd, func.sum(TimeEntry.hours))
         .join(Invoice, TimeEntry.invoice_id == Invoice.id)
         .where(*where)
         .group_by(TimeEntry.user_id, Invoice.id, Invoice.reference, Invoice.status)
         .order_by(Invoice.id)
     ).all()
     invoices_by_user: dict[int, list[dict]] = {}
-    for user_id, reference, status, h in invoiced:
-        invoices_by_user.setdefault(user_id, []).append({"reference": reference, "status": status, "hours": q2(h)})
+    for user_id, reference, status, rate, h in invoiced:
+        invoices_by_user.setdefault(user_id, []).append(
+            {"reference": reference, "status": status, "hours": q2(h), "rate_usd": rate}
+        )
 
     people = db.scalars(select(User).where(User.role != "viewer").order_by(User.name)).all()
     lines, missing = [], []
@@ -225,13 +227,16 @@ def report(
     for p in people:
         invoices = invoices_by_user.get(p.id, [])
         h = sum((i["hours"] for i in invoices), Decimal(0))
-        paid_h = sum((i["hours"] for i in invoices if i["status"] == "paid"), Decimal(0))
         paid_monthly = p.monthly_pay_mxn is not None and p.is_active
         if h == 0 and not paid_monthly:
             continue
-        if p.bill_rate_usd is None:
+        # An imported invoice carries its own rate; otherwise the person's rate applies.
+        rates = [i["rate_usd"] if i["rate_usd"] is not None else p.bill_rate_usd for i in invoices]
+        if None in rates or (not invoices and p.bill_rate_usd is None):
             missing.append(p.name)
-        billed_usd = h * (p.bill_rate_usd or 0)
+        amounts = [i["hours"] * (r or 0) for i, r in zip(invoices, rates)]
+        billed_usd = sum(amounts, Decimal(0))
+        paid_usd = sum((a for i, a in zip(invoices, amounts) if i["status"] == "paid"), Decimal(0))
         billed_mxn = billed_usd * fx
 
         payout = Decimal(0)
@@ -243,6 +248,7 @@ def report(
         line = {
             "user_id": p.id, "name": p.name, "is_self": p.id == admin.id,
             "invoices": invoices, "hours": q2(h), "bill_rate_usd": p.bill_rate_usd,
+            "effective_rate_usd": q2(billed_usd / h) if h else p.bill_rate_usd,
             "billed_usd": q2(billed_usd), "billed_mxn": q2(billed_mxn),
             "monthly_pay_mxn": p.monthly_pay_mxn,
             "payout_mxn": q2(payout), "profit_mxn": q2(billed_mxn - payout),
@@ -259,7 +265,7 @@ def report(
             }
             tot["team_profit_mxn"] += billed_mxn - payout
         tot["incoming_usd"] += billed_usd
-        tot["paid_usd"] += paid_h * (p.bill_rate_usd or 0)
+        tot["paid_usd"] += paid_usd
         tot["payout_mxn"] += payout
         lines.append(line)
 

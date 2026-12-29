@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -106,6 +107,8 @@ class TimeEntry(Base):
     batch_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # Set when the entry is included in an invoice to Remote; an entry belongs to at most one.
     invoice_id: Mapped[int | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"))
+    # Created by importing an invoice PDF: deleted together with that invoice.
+    from_invoice: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -131,6 +134,8 @@ class Invoice(Base):
     reference: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="draft")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # USD/h printed on the invoice. Sensitive: only used by /api/payments.
+    rate_usd: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

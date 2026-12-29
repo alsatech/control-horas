@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { ErrorBox } from "../components";
 import { dayLabel, groupEntries, hours, rangeLabel } from "../dates";
+import ImportPdf from "./ImportPdf";
 
 const STATUS_LABEL = { draft: "Borrador", sent: "Enviado", paid: "Pagado" };
 const InvoiceChip = ({ status }) => <span className={`chip inv-${status}`}>{STATUS_LABEL[status]}</span>;
@@ -194,7 +195,7 @@ function InvoiceList({ refreshKey, onChanged }) {
     catch (e) { setError(e.message); }
   };
   const remove = async (inv) => {
-    if (!window.confirm(`¿Borrar el invoice ${inv.reference}? Sus ${hours(inv.hours)} h vuelven a "por facturar".`)) return;
+    if (!window.confirm(`¿Borrar el invoice ${inv.reference}? Las horas capturadas vuelven a "por facturar" y las generadas desde el PDF se borran.`)) return;
     setError("");
     try { await api(`/invoices/${inv.id}`, { method: "DELETE" }); setDetail((d) => ({ ...d, [inv.id]: undefined })); await load(); onChanged(); }
     catch (e) { setError(e.message); }
@@ -263,6 +264,7 @@ export default function Invoices() {
   return (
     <>
       <div className="page-head"><h1>Invoices <span className="badge-private">Remote</span></h1></div>
+      <ImportPdf onCreated={bump} />
       <ToBill key={refreshKey} onCreated={bump} />
       <InvoiceList refreshKey={refreshKey} onChanged={bump} />
     </>

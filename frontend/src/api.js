@@ -28,13 +28,14 @@ async function errorMessage(res) {
 }
 
 export async function api(path, { method = "GET", body, params, headers: extra } = {}) {
-  const headers = { "Content-Type": "application/json", ...(extra || {}) };
+  const file = body instanceof Blob;
+  const headers = { "Content-Type": file ? "application/pdf" : "application/json", ...(extra || {}) };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
     res = await fetch(`/api${path}${qs(params)}`, {
-      method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
+      method, headers, body: file || body === undefined ? body : JSON.stringify(body),
     });
   } catch {
     throw new Error(SERVER_DOWN);  // network down / server unreachable
