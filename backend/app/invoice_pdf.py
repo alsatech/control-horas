@@ -40,24 +40,29 @@ def parse_text(text: str) -> dict:
     flat = " ".join(text.split())
     reference = re.search(r"\bInvoice\s+([A-Za-z0-9][\w./-]*\d[\w./-]*)", flat)
     period = re.search(rf"{_heading('SERVICE PERIOD')}.*?{DATE}\s*[-–—]\s*{DATE}", flat, re.I)
-    lines = re.findall(r"([\d.,]+)\s*hours?\s*[×x*]\s*USD\s*([\d.,]+)", flat, re.I)
+    # The rate is optional: some invoices only say "45 hours".
+    lines = re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*hours?\b(?:\s*[×x*]\s*USD\s*(\d[\d,]*(?:\.\d+)?))?", flat, re.I)
     missing = [n for n, v in (("el número", reference), ("el periodo", period), ("las horas", lines)) if not v]
     if missing:
         raise InvoiceParseError(f"El PDF no parece un invoice de Remote: no encontré {', '.join(missing)}")
 
-    rates = {_number(r) for _, r in lines}
+    rates = {_number(r) for _, r in lines if r}
     if len(rates) > 1:
         raise InvoiceParseError("El invoice tiene varias tarifas; captúralo a mano")
     try:
         start, end = _date(period[1]), _date(period[2])
         hours = sum((_number(h) for h, _ in lines), Decimal(0))
-        rate = rates.pop()
+        rate = rates.pop() if rates else None
     except (ValueError, ArithmeticError) as exc:
         raise InvoiceParseError("No entendí las fechas o cantidades del PDF") from exc
 
     warnings = []
     total = re.search(r"\bTotal\s*\$\s*([\d.,]+)", flat)
-    if total and _number(total[1]) != hours * rate:
+    if rate is None and total and hours:
+        rate = (_number(total[1]) / hours).quantize(Decimal("0.01"))
+    if rate is None:
+        warnings.append("El PDF no dice tarifa ni total: en Pagos se usa la tarifa de cada persona")
+    elif total and _number(total[1]) != hours * rate:
         warnings.append(f"El total del PDF (USD {total[1]}) no coincide con horas × tarifa")
     # Remote repeats the dates inside the item text; tell the user if they disagree.
     item = re.search(r"\(([A-Z][a-z]{2}) (\d{1,2})\s*[–—-]\s*(\d{1,2}), (\d{4})\)", flat)

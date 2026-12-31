@@ -25,6 +25,11 @@ def test_parse_reads_fields_and_warns_on_date_mismatch():
     assert len(got["warnings"]) == 1
 
 
+def test_parse_takes_rate_from_total_when_the_item_has_none():
+    got = parse_text(TEXT.replace(" × USD 16.00", ""))
+    assert (got["hours"], got["rate_usd"]) == (45, 16)
+
+
 def test_bad_file_and_permissions(client, admin, hector):
     headers = {**admin, "Content-Type": "application/pdf"}
     assert client.post("/api/invoices/pdf", headers=headers, content=b"not a pdf").status_code == 422

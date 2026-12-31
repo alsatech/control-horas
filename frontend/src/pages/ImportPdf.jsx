@@ -63,7 +63,7 @@ function Draft({ item, people, projects, onChange, onRemove, onCreated }) {
     <div className="invoice-form">
       <div>
         <b>{data.reference}</b> <span className="muted">{data.issuer}</span>
-        <div className="muted small">{hours(data.hours)} h × USD {data.rate_usd} · {rangeLabel(data.start, data.end)}</div>
+        <div className="muted small">{hours(data.hours)} h{data.rate_usd != null && ` × USD ${data.rate_usd}`} · {rangeLabel(data.start, data.end)}</div>
       </div>
       {data.duplicate && <div className="warn">Ya existe un invoice con este número.</div>}
       {data.warnings.map((w) => <div className="warn" key={w}>{w}</div>)}
